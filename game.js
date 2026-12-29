@@ -57,6 +57,7 @@ const stars = Array.from({ length: 110 }, () => ({
 const keys = {};
 let draggingCrank = false;
 let lastDragAngle = 0;
+let crankInputDir = 0; // -1 CCW/brake, 0 idle, +1 CW/spin
 
 // Game state
 let state = "title"; // "title" | "playing" | "win" | "loss"
@@ -242,15 +243,18 @@ function update(dt) {
 
   ventCooldown = Math.max(0, ventCooldown - dt);
 
-  // Crank momentum & inertia
+  // Crank momentum & inertia (keyboard A/D or ArrowLeft/ArrowRight)
   if (keys["KeyD"] || keys["ArrowRight"]) {
     rpm = Math.min(120, rpm + 82 * dt);
+    crankInputDir = 1;
   } else if (keys["KeyA"] || keys["ArrowLeft"]) {
     rpm = Math.max(-25, rpm - 105 * dt);
+    crankInputDir = -1;
   } else if (!draggingCrank) {
     // 3–4s coast-down friction
     rpm *= Math.pow(0.45, dt);
     if (Math.abs(rpm) < 0.2) rpm = 0;
+    crankInputDir = 0;
   }
 
   crankAngle += (rpm * 0.085) * dt;
@@ -508,12 +512,24 @@ function drawCrank() {
   ctx.translate(CRANK.x, CRANK.y);
   ctx.rotate(crankAngle);
 
-  // Outer brass flywheel
-  ctx.strokeStyle = "#d4a44d";
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  ctx.arc(0, 0, CRANK.r, 0, Math.PI * 2);
-  ctx.stroke();
+  // Outer brass flywheel with active glow feedback
+  if (crankInputDir !== 0 || Math.abs(rpm) > 10) {
+    ctx.save();
+    ctx.shadowColor = crankInputDir === -1 ? "#ff4d6d" : "#38f2ff";
+    ctx.shadowBlur = crankInputDir !== 0 ? 22 : 10;
+    ctx.strokeStyle = crankInputDir === -1 ? "#ff6b81" : crankInputDir === 1 ? "#38f2ff" : "#d4a44d";
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(0, 0, CRANK.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  } else {
+    ctx.strokeStyle = "#d4a44d";
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(0, 0, CRANK.r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   // Spokes
   ctx.lineWidth = 6;
@@ -546,11 +562,27 @@ function drawCrank() {
 
   ctx.restore();
 
-  // RPM readout
-  ctx.fillStyle = "#eef3ff";
+  // Directional rotation feedback arc & label
+  if (crankInputDir !== 0) {
+    ctx.save();
+    ctx.strokeStyle = crankInputDir === 1 ? "#38f2ff" : "#ff4d6d";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    if (crankInputDir === 1) {
+      ctx.arc(CRANK.x, CRANK.y, CRANK.r + 14, -Math.PI * 0.75, -Math.PI * 0.15);
+    } else {
+      ctx.arc(CRANK.x, CRANK.y, CRANK.r + 14, -Math.PI * 0.85, -Math.PI * 0.25, true);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // RPM & direction readout
+  ctx.fillStyle = crankInputDir === 1 ? "#38f2ff" : crankInputDir === -1 ? "#ff6b81" : "#eef3ff";
   ctx.font = "700 14px Segoe UI, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(`CRANK: ${Math.round(rpm)} RPM`, CRANK.x, CRANK.y + CRANK.r + 30);
+  const dirText = crankInputDir === 1 ? "CW ▲" : crankInputDir === -1 ? "CCW ▼" : "COAST";
+  ctx.fillText(`CRANK: ${Math.round(rpm)} RPM  [${dirText}]`, CRANK.x, CRANK.y + CRANK.r + 30);
 }
 
 function drawFlaskAndGauges() {
