@@ -84,6 +84,9 @@ let vapours = [];
 let ventPuffs = [];
 let vials = [];
 let beltOffset = 0;
+let windTimer = 0;
+let windMode = 0; // 0: Calm, 1: Crosswind, 2: Swirl
+const WIND_NAMES = ["CALM", "CROSSWIND", "SWIRL"];
 
 function resetGame() {
   rpm = 0;
@@ -294,18 +297,80 @@ function update(dt) {
     integrity = Math.min(100, integrity + 1.2 * dt);
   }
 
-  // Vapour particle spawning
+  // Vapour particle generation with position, velocity, size, purity & wind patterns
+  windTimer += dt;
+  if (windTimer >= 9) {
+    windTimer = 0;
+    windMode = (windMode + 1) % WIND_NAMES.length;
+  }
+
   const flowRate = Math.max(0, heat - 15) * 0.35 + Math.max(0, rpm) * 0.2;
-  if (Math.random() < flowRate * dt * 1.4) {
+  if (Math.random() < flowRate * dt * 1.6) {
     let color = "#9cd8ff"; // cool
-    if (heat >= OPT_MIN && heat <= OPT_MAX) color = "#4ef2ff"; // pure
-    else if (heat > OPT_MAX) color = "#ff683b"; // volatile
-    vapours.push({ t: 0, speed: 0.38 + (Math.max(0, rpm) / 120) * 0.55, color, r: 4 + Math.random() * 4 });
+    let purity = 0.4;
+    if (heat >= OPT_MIN && heat <= OPT_MAX) {
+      color = "#4ef2ff"; // pure
+      purity = 1.0;
+    } else if (heat > OPT_MAX) {
+      color = "#ff683b"; // volatile
+      purity = 0.2;
+    }
+    vapours.push({
+      x: FLASK.x + (Math.random() - 0.5) * 30,
+      y: FLASK.y + 10,
+      vx: 0,
+      vy: -(25 + Math.random() * 20),
+      t: 0,
+      speed: 0.34 + (Math.max(0, rpm) / 120) * 0.55,
+      r: 3.5 + Math.random() * 4.5,
+      purity,
+      color,
+      phase: Math.random() * Math.PI * 2,
+    });
   }
 
   for (let i = vapours.length - 1; i >= 0; i--) {
-    vapours[i].t += vapours[i].speed * dt;
-    if (vapours[i].t >= 1) vapours.splice(i, 1);
+    const v = vapours[i];
+    v.t += v.speed * dt;
+    v.phase += dt * 5;
+
+    // Base path from flask -> overhead tubing -> condenser nozzle -> conveyor mist
+    let tx, ty;
+    if (v.t < 0.25) {
+      const k = v.t / 0.25;
+      tx = FLASK.x;
+      ty = FLASK.y - FLASK.r - 20 - k * (FLASK.y - FLASK.r - 20 - 175);
+    } else if (v.t < 0.72) {
+      const k = (v.t - 0.25) / 0.47;
+      tx = FLASK.x + k * (NOZZLE.x - FLASK.x);
+      ty = 175;
+    } else if (v.t < 0.92) {
+      const k = (v.t - 0.72) / 0.2;
+      tx = NOZZLE.x;
+      ty = 175 + k * (BELT.y - 42 - 175);
+    } else {
+      // Drifts gently over the conveyor belt area
+      const k = (v.t - 0.92) / 0.08;
+      tx = NOZZLE.x + k * (windMode === 1 ? 70 : windMode === 2 ? -50 : 25);
+      ty = BELT.y - 42 + k * 24;
+    }
+
+    // Wind offset pattern
+    let wx = 0;
+    let wy = 0;
+    if (windMode === 1) {
+      wx = Math.sin(v.phase) * 9 + 6;
+    } else if (windMode === 2) {
+      wx = Math.cos(v.phase) * 10;
+      wy = Math.sin(v.phase) * 7;
+    }
+
+    v.vx = (tx + wx - v.x) * 8;
+    v.vy = (ty + wy - v.y) * 8;
+    v.x += v.vx * dt;
+    v.y += v.vy * dt;
+
+    if (v.t >= 1) vapours.splice(i, 1);
   }
 
   for (let i = ventPuffs.length - 1; i >= 0; i--) {
@@ -465,29 +530,21 @@ function drawPipeAndVapour() {
   ctx.fillStyle = ventCooldown > 0 ? "#ff4f5e" : "#d4a44d";
   ctx.fillRect(542, 142, 36, 8);
 
-  // Vapour particles along the pipe
+  // Vapour particles (rendered from live position, size & purity)
   for (const v of vapours) {
-    let x, y;
-    if (v.t < 0.25) {
-      const k = v.t / 0.25;
-      x = FLASK.x;
-      y = FLASK.y - FLASK.r - 20 - k * (FLASK.y - FLASK.r - 20 - 175);
-    } else if (v.t < 0.78) {
-      const k = (v.t - 0.25) / 0.53;
-      x = FLASK.x + k * (NOZZLE.x - FLASK.x);
-      y = 175;
-    } else {
-      const k = (v.t - 0.78) / 0.22;
-      x = NOZZLE.x;
-      y = 175 + k * (NOZZLE.y - 175);
-    }
     ctx.fillStyle = v.color;
-    ctx.globalAlpha = 0.78;
+    ctx.globalAlpha = 0.45 + v.purity * 0.4;
     ctx.beginPath();
-    ctx.arc(x, y, v.r, 0, Math.PI * 2);
+    ctx.arc(v.x, v.y, v.r, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+
+  // Wind condition badge inside lab
+  ctx.fillStyle = "rgba(168, 85, 247, 0.85)";
+  ctx.font = "700 11px Segoe UI, sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillText(`WIND: ${WIND_NAMES[windMode]}`, W - 20, 44);
 
   // Vent puffs
   for (const p of ventPuffs) {
