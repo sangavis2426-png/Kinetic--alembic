@@ -115,8 +115,10 @@ let drops = [];
 let vials = [];
 let beltOffset = 0;
 let windTimer = 0;
-let windMode = 0; // 0: Calm, 1: Crosswind, 2: Swirl
-const WIND_NAMES = ["CALM", "CROSSWIND", "SWIRL"];
+let windMode = 0; // 0: Calm, 1: Crosswind, 2: Swirl, 3: Gust Lull
+const WIND_NAMES = ["CALM", "CROSSWIND", "SWIRL", "GUST LULL"];
+const WIND_BELT_MULT = [1.0, 1.18, 0.92, 0.55]; // Phase 14: wind & gust lull affect conveyor speed
+const WIND_MOMENTUM_MULT = [1.0, 1.1, 0.95, 0.65]; // Phase 14: momentum efficiency per wind state
 let feedbackText = "";
 let feedbackColor = "#38f2ff";
 let feedbackTimer = 0;
@@ -427,8 +429,9 @@ function update(dt) {
   crankAngle += (rpm * 0.085) * dt;
 
   // Momentum energy accumulates from consistent cranking and is capped at MAX_MOMENTUM
+  const momMult = WIND_MOMENTUM_MULT[windMode] ?? 1.0;
   if (Math.abs(rpm) > 15) {
-    momentum = Math.min(MAX_MOMENTUM, momentum + (Math.abs(rpm) / 120) * 34 * dt);
+    momentum = Math.min(MAX_MOMENTUM, momentum + (Math.abs(rpm) / 120) * 34 * momMult * dt);
   } else {
     momentum = Math.max(0, momentum - 18 * dt);
   }
@@ -542,8 +545,8 @@ function update(dt) {
     if (p.life <= 0) ventPuffs.splice(i, 1);
   }
 
-  // Conveyor belt driven by flywheel RPM
-  const beltSpeed = rpm * 1.35; // px/s
+  // Phase 14: wind conditions & gust lulls affect conveyor belt speed
+  const beltSpeed = rpm * 1.35 * (WIND_BELT_MULT[windMode] ?? 1.0); // px/s
   beltOffset = (beltOffset + beltSpeed * dt) % 36;
 
   // Phase 10: drops fall and ride along the conveyor belt once landed
@@ -725,11 +728,21 @@ function drawPipeAndVapour() {
     ctx.fill();
   }
 
-  // Wind condition badge inside lab
-  ctx.fillStyle = "rgba(168, 85, 247, 0.85)";
+  // Wind condition badge inside lab (Phase 14)
+  const windColor =
+    windMode === 3 ? "#ffb020" : windMode === 1 ? "#38f2ff" : windMode === 2 ? "#d8b4fe" : "#93a3c8";
+  ctx.fillStyle = windColor;
   ctx.font = "700 11px Segoe UI, sans-serif";
   ctx.textAlign = "right";
-  ctx.fillText(`WIND: ${WIND_NAMES[windMode]}`, W - 20, 44);
+  const windNote =
+    windMode === 3
+      ? " (REDUCED FLOW)"
+      : windMode === 1
+      ? " (BOOSTED)"
+      : windMode === 2
+      ? " (TURBULENT)"
+      : "";
+  ctx.fillText(`WIND: ${WIND_NAMES[windMode]}${windNote}`, W - 20, 44);
 
   // Condensation feedback banner
   if (feedbackTimer > 0 && feedbackText) {
