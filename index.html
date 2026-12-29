@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kinetic Alembic — Prototype</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="hud-top">
+    <div class="hud-title">
+      <span class="badge">ORBITAL LAB 01</span>
+      <h1>Kinetic Alembic</h1>
+    </div>
+    <div class="hud-stats">
+      <div class="stat">
+        <span class="label">PURE ELIXIRS</span>
+        <span class="value cyan" id="ui-quota">0 / 5</span>
+      </div>
+      <div class="stat">
+        <span class="label">DEFECTS</span>
+        <span class="value amber" id="ui-defects">0 / 3</span>
+      </div>
+      <div class="stat">
+        <span class="label">INTEGRITY</span>
+        <span class="value green" id="ui-integrity">100%</span>
+      </div>
+      <div class="stat">
+        <span class="label">TIME</span>
+        <span class="value" id="ui-time">01:30</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="canvas-wrap">
+    <canvas id="gameCanvas" width="1100" height="580"></canvas>
+
+    <div class="overlay" id="overlay">
+      <div class="panel">
+        <h2 id="overlay-title">Kinetic Alembic</h2>
+        <p id="overlay-desc">
+          Spin the <strong>Momentum Crank</strong> to heat the flask into the
+          <span class="cyan">Optimal Pure Zone (55%–75%)</span>, vent excess pressure,
+          and fill <strong>5 Pure Elixirs</strong> on the conveyor before time runs out.
+        </p>
+        <div class="controls-grid">
+          <div><kbd>D</kbd> / <kbd>→</kbd> or Drag CW <span>Spin Crank</span></div>
+          <div><kbd>A</kbd> / <kbd>←</kbd> or Drag CCW <span>Brake / Reverse</span></div>
+          <div><kbd>Space</kbd> / <kbd>W</kbd> <span>Vent Pressure (-20%)</span></div>
+        </div>
+        <button id="btn-start">Start Distillation</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="controls-hint">
+      <span><kbd>D</kbd>/<kbd>→</kbd> Spin</span>
+      <span><kbd>A</kbd>/<kbd>←</kbd> Brake</span>
+      <span><kbd>Space</kbd>/<kbd>W</kbd> Vent</span>
+      <span class="sep">|</span>
+      <span>Drag crank directly with mouse</span>
+    </div>
+    <button class="vent-btn" id="btn-vent">VENT VALVE</button>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
