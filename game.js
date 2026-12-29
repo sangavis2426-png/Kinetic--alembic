@@ -20,6 +20,7 @@ const uiQuota = document.getElementById("ui-quota");
 const uiDefects = document.getElementById("ui-defects");
 const uiIntegrity = document.getElementById("ui-integrity");
 const uiTime = document.getElementById("ui-time");
+const progressBar = document.getElementById("objective-progress-bar");
 const overlay = document.getElementById("start-screen");
 const overlayTitle = document.getElementById("overlay-title");
 const overlayDesc = document.getElementById("overlay-desc");
@@ -331,6 +332,10 @@ function updateHUD() {
   uiIntegrity.textContent = `${Math.max(0, Math.round(integrity))}%`;
   uiIntegrity.className = "value " + (integrity > 50 ? "green" : integrity > 25 ? "amber" : "red");
   uiTime.textContent = formatTime(timeLeft);
+  if (progressBar) {
+    const pct = Math.min(100, Math.round((pureCount / QUOTA) * 100));
+    progressBar.style.width = `${pct}%`;
+  }
 }
 
 // Event listeners
