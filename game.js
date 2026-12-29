@@ -549,15 +549,51 @@ function update(dt) {
   const beltSpeed = rpm * 1.35 * (WIND_BELT_MULT[windMode] ?? 1.0); // px/s
   beltOffset = (beltOffset + beltSpeed * dt) % 36;
 
-  // Phase 10: drops fall and ride along the conveyor belt once landed
+// ==========================================
+// Phase 15: Collision & Boundary Helpers
+// ==========================================
+function isInsideRect(px, py, rect) {
+  return px >= rect.x && px <= rect.x + rect.w && py >= rect.y && py <= rect.y + rect.h;
+}
+
+function circleHitsRect(cx, cy, r, rect) {
+  const nearestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+  const nearestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+  const dx = cx - nearestX;
+  const dy = cy - nearestY;
+  return dx * dx + dy * dy <= r * r;
+}
+
+// Phase 10: drops fall, collide with vials or ride along the conveyor belt once landed
   for (let i = drops.length - 1; i >= 0; i--) {
     const d = drops[i];
+    if (d.collected) {
+      drops.splice(i, 1);
+      continue;
+    }
+
     if (d.y < BELT.y - 4) {
       d.y += d.vy * dt;
+      // Check collision with any vial rect to prevent double-counting
+      for (const v of vials) {
+        const laneY = v.lane === 1 ? BELT_UPPER.y : BELT.y;
+        const vialRect = { x: v.x - 16, y: laneY - 46, w: 32, h: 44 };
+        if (circleHitsRect(d.x, d.y, d.r, vialRect)) {
+          d.collected = true;
+          v.fill = Math.min(100, v.fill + 8);
+          if (d.quality >= 0.65) v.pureScore += 8;
+          else v.impureScore += 8;
+          break;
+        }
+      }
+      if (d.collected) {
+        drops.splice(i, 1);
+        continue;
+      }
     } else {
       d.x += beltSpeed * dt;
       d.life = (d.life ?? 1.4) - dt;
-      if (d.life <= 0 || d.x >= BAY.x + 10 || d.x < BELT.startX) {
+      if (d.life <= 0 || isInsideRect(d.x, d.y, BAY) || d.x < BELT.startX) {
         drops.splice(i, 1);
       }
     }
@@ -588,8 +624,10 @@ function update(dt) {
       else v.impureScore += fillAmt;
     }
 
-    // Reached collection bay
-    if (v.x >= BAY.x + 15) {
+    // Reached collection bay (guarded with v.classified to prevent double-collection)
+    const laneY = v.lane === 1 ? BELT_UPPER.y : BELT.y;
+    if (!v.classified && (isInsideRect(v.x + 15, laneY - 24, BAY) || v.x >= BAY.x + 15)) {
+      v.classified = true;
       const total = v.pureScore + v.impureScore;
       const purity = total > 0 ? v.pureScore / total : 0;
       if (v.fill >= 70 && purity >= 0.65) {
