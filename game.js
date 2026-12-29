@@ -25,6 +25,7 @@ const overlayTitle = document.getElementById("overlay-title");
 const overlayDesc = document.getElementById("overlay-desc");
 const btnStart = document.getElementById("btn-start");
 const btnVent = document.getElementById("btn-vent");
+const btnCondense = document.getElementById("btn-condense");
 const btnRestart = document.getElementById("btn-restart");
 const btnSound = document.getElementById("btn-sound");
 
@@ -82,11 +83,15 @@ let lastFrame = performance.now();
 
 let vapours = [];
 let ventPuffs = [];
+let drops = [];
 let vials = [];
 let beltOffset = 0;
 let windTimer = 0;
 let windMode = 0; // 0: Calm, 1: Crosswind, 2: Swirl
 const WIND_NAMES = ["CALM", "CROSSWIND", "SWIRL"];
+let feedbackText = "";
+let feedbackColor = "#38f2ff";
+let feedbackTimer = 0;
 
 function resetGame() {
   rpm = 0;
@@ -103,7 +108,10 @@ function resetGame() {
   spawnTimer = 1.0;
   vapours = [];
   ventPuffs = [];
+  drops = [];
   vials = [];
+  feedbackText = "";
+  feedbackTimer = 0;
   beltOffset = 0;
   lossReason = "";
   spawnVial(BELT.startX + 120);
@@ -130,6 +138,75 @@ function endGame(result, reason = "") {
     overlayTitle.textContent = "Distillation Failed";
     overlayDesc.innerHTML = `<span class="red">${reason}</span><br/>Adjust your crank momentum and vent pressure spikes early.`;
     btnStart.textContent = "Retry Level";
+  }
+}
+
+function showFeedback(text, color = "#38f2ff", duration = 1.4) {
+  feedbackText = text;
+  feedbackColor = color;
+  feedbackTimer = duration;
+}
+
+function triggerCondensation() {
+  if (state !== "playing") return;
+
+  if (momentum < CONDENSATION_MIN_MOMENTUM) {
+    showFeedback(`LOW MOMENTUM (${Math.round(momentum)}% / ${CONDENSATION_MIN_MOMENTUM}% needed)`, "#ff4d6d", 1.3);
+    return;
+  }
+
+  // Consume a small burst of momentum to condense vapour into elixir drops
+  momentum = Math.max(0, momentum - 12);
+
+  // Calculate elixir quality from heat zone, momentum, and wind
+  let quality = 0.35;
+  let label = "IMPURE DROP";
+  let color = "#ff9d3b";
+
+  if (heat >= OPT_MIN && heat <= OPT_MAX) {
+    quality = 0.85 + (momentum / 100) * 0.15;
+    if (windMode === 0) quality = Math.min(1, quality + 0.05);
+    label = quality >= 0.9 ? "PURE ELIXIR!" : "GOOD DROP";
+    color = "#38f2ff";
+  } else if (heat > OPT_MAX) {
+    quality = 0.25;
+    label = "SCORCHED DROP!";
+    color = "#ff4d6d";
+  } else {
+    quality = 0.35;
+    label = "UNDER-HEATED DROP";
+    color = "#ffb020";
+  }
+
+  // Spawn falling elixir drops from condenser nozzle
+  for (let i = 0; i < 4; i++) {
+    drops.push({
+      x: NOZZLE.x + (Math.random() - 0.5) * 14,
+      y: NOZZLE.y + 12,
+      vy: 140 + Math.random() * 60,
+      r: 4 + Math.random() * 2.5,
+      quality,
+      color,
+    });
+  }
+
+  // Apply bonus fill to any vial under the nozzle
+  let hitVial = false;
+  for (const v of vials) {
+    if (Math.abs(v.x - NOZZLE.x) < 52) {
+      const burst = 34;
+      v.fill = Math.min(100, v.fill + burst);
+      if (quality >= 0.65) v.pureScore += burst;
+      else v.impureScore += burst;
+      hitVial = true;
+    }
+  }
+
+  if (hitVial) {
+    score += quality >= 0.65 ? 25 : 0;
+    showFeedback(label, color, 1.2);
+  } else {
+    showFeedback(`${label} (NO VIAL BELOW)`, "#ffb020", 1.1);
   }
 }
 
@@ -186,7 +263,10 @@ function updateHUD() {
 // Event listeners
 window.addEventListener("keydown", (e) => {
   keys[e.code] = true;
-  if (e.code === "Space" || e.code === "KeyW") {
+  if (e.code === "Space") {
+    e.preventDefault();
+    triggerCondensation();
+  } else if (e.code === "KeyW") {
     e.preventDefault();
     triggerVent();
   }
@@ -232,6 +312,7 @@ canvas.addEventListener("pointerup", () => {
 
 btnStart.addEventListener("click", startGame);
 btnVent.addEventListener("click", triggerVent);
+btnCondense.addEventListener("click", triggerCondensation);
 btnRestart.addEventListener("click", startGame);
 btnSound.addEventListener("click", () => {
   soundEnabled = !soundEnabled;
@@ -250,6 +331,13 @@ function update(dt) {
   }
 
   ventCooldown = Math.max(0, ventCooldown - dt);
+  feedbackTimer = Math.max(0, feedbackTimer - dt);
+
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const d = drops[i];
+    d.y += d.vy * dt;
+    if (d.y >= BELT.y - 4) drops.splice(i, 1);
+  }
 
   // Crank momentum & inertia (keyboard A/D or ArrowLeft/ArrowRight)
   if (keys["KeyD"] || keys["ArrowRight"]) {
@@ -540,11 +628,30 @@ function drawPipeAndVapour() {
   }
   ctx.globalAlpha = 1;
 
+  // Falling elixir drops
+  for (const d of drops) {
+    ctx.fillStyle = d.color;
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   // Wind condition badge inside lab
   ctx.fillStyle = "rgba(168, 85, 247, 0.85)";
   ctx.font = "700 11px Segoe UI, sans-serif";
   ctx.textAlign = "right";
   ctx.fillText(`WIND: ${WIND_NAMES[windMode]}`, W - 20, 44);
+
+  // Condensation feedback banner
+  if (feedbackTimer > 0 && feedbackText) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, feedbackTimer * 1.6);
+    ctx.fillStyle = feedbackColor;
+    ctx.font = "800 18px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(feedbackText, NOZZLE.x, 122);
+    ctx.restore();
+  }
 
   // Vent puffs
   for (const p of ventPuffs) {

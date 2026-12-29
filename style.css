@@ -293,6 +293,21 @@ button:active {
   box-shadow: 0 0 16px rgba(56, 242, 255, 0.3);
 }
 
+.action-btns {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.condense-btn {
+  padding: 10px 20px;
+  font-size: 0.8rem;
+  color: #060912;
+  background: linear-gradient(135deg, var(--cyan), #7c5cff);
+  border: 1px solid rgba(56, 242, 255, 0.7);
+  box-shadow: 0 0 18px rgba(56, 242, 255, 0.35);
+}
+
 .vent-btn {
   padding: 10px 20px;
   font-size: 0.8rem;
@@ -374,7 +389,22 @@ button:active {
     font-size: 0.84rem;
   }
 
-  .vent-btn {
+  .action-btns {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.condense-btn {
+  padding: 10px 20px;
+  font-size: 0.8rem;
+  color: #060912;
+  background: linear-gradient(135deg, var(--cyan), #7c5cff);
+  border: 1px solid rgba(56, 242, 255, 0.7);
+  box-shadow: 0 0 18px rgba(56, 242, 255, 0.35);
+}
+
+.vent-btn {
     width: 100%;
   }
 }
