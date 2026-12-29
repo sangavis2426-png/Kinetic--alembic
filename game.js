@@ -1,8 +1,15 @@
+// ==========================================
+// Phase 4: Canvas Initialization & 2D Context
+// ==========================================
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
-const W = canvas.width;
-const H = canvas.height;
+const CANVAS_WIDTH = 1100;
+const CANVAS_HEIGHT = 580;
+canvas.width = CANVAS_WIDTH;
+canvas.height = CANVAS_HEIGHT;
+const W = CANVAS_WIDTH;
+const H = CANVAS_HEIGHT;
 
 // UI refs
 const uiLevel = document.getElementById("ui-level");
@@ -347,19 +354,62 @@ function update(dt) {
   updateHUD();
 }
 
+// ==========================================
+// Reusable Drawing Functions
+// ==========================================
+function drawLaboratory() {
+  // Subtle perspective grid floor
+  ctx.save();
+  ctx.strokeStyle = "rgba(56, 242, 255, 0.08)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x += 55) {
+    ctx.beginPath();
+    ctx.moveTo(x, BELT.y + BELT.h);
+    ctx.lineTo(x, H);
+    ctx.stroke();
+  }
+  for (let y = BELT.y + BELT.h; y <= H; y += 22) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+
+  // Lab platform deck under conveyor & flask
+  ctx.fillStyle = "rgba(18, 22, 48, 0.85)";
+  ctx.fillRect(0, BELT.y + BELT.h, W, H - (BELT.y + BELT.h));
+  ctx.strokeStyle = "rgba(168, 85, 247, 0.45)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, BELT.y + BELT.h);
+  ctx.lineTo(W, BELT.y + BELT.h);
+  ctx.stroke();
+
+  // Overhead station truss bar
+  ctx.fillStyle = "rgba(16, 22, 46, 0.9)";
+  ctx.fillRect(0, 0, W, 24);
+  ctx.strokeStyle = "rgba(56, 242, 255, 0.25)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, 24);
+  ctx.lineTo(W, 24);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawBackground(time) {
   ctx.fillStyle = "#060912";
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle cosmic nebula glows
+  // Subtle cosmic nebula glows (cyan & purple)
   const g1 = ctx.createRadialGradient(240, 140, 20, 240, 140, 340);
-  g1.addColorStop(0, "rgba(78, 120, 255, 0.14)");
+  g1.addColorStop(0, "rgba(168, 85, 247, 0.16)");
   g1.addColorStop(1, "rgba(6, 9, 18, 0)");
   ctx.fillStyle = g1;
   ctx.fillRect(0, 0, W, H);
 
   const g2 = ctx.createRadialGradient(840, 180, 30, 840, 180, 300);
-  g2.addColorStop(0, "rgba(78, 242, 255, 0.08)");
+  g2.addColorStop(0, "rgba(56, 242, 255, 0.11)");
   g2.addColorStop(1, "rgba(6, 9, 18, 0)");
   ctx.fillStyle = g2;
   ctx.fillRect(0, 0, W, H);
@@ -636,12 +686,16 @@ function drawConveyorAndVials() {
   ctx.fillText(`${pureCount}/${QUOTA}`, BAY.x + BAY.w / 2, BAY.y + 66);
 }
 
+// ==========================================
+// Main Animation Loop (requestAnimationFrame)
+// ==========================================
 function loop(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
 
   update(dt);
   drawBackground(now);
+  drawLaboratory();
   drawPipeAndVapour();
   drawCrank();
   drawFlaskAndGauges();
