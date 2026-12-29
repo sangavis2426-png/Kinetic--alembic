@@ -36,6 +36,7 @@ const LEVEL_TIME = 90; // seconds
 const OPT_MIN = 55;
 const OPT_MAX = 75;
 const CRIT_TEMP = 85;
+const MAX_SAFE_HEAT = 90;
 const CRIT_PRESSURE = 85;
 const MAX_MOMENTUM = 100;
 const CONDENSATION_MIN_MOMENTUM = 30;
@@ -155,8 +156,15 @@ function triggerCondensation() {
     return;
   }
 
-  // Consume a small burst of momentum to condense vapour into elixir drops
+  // Prevent activation when flask temperature exceeds the permitted limit
+  if (heat >= MAX_SAFE_HEAT) {
+    showFeedback(`OVERHEATED (${Math.round(heat)}% / MAX ${MAX_SAFE_HEAT}%) — COOL DOWN!`, "#ff4d6d", 1.5);
+    return;
+  }
+
+  // Consume a small burst of momentum and increase flask heat during condensation
   momentum = Math.max(0, momentum - 12);
+  heat = Math.min(100, heat + 9);
 
   // Calculate elixir quality from heat zone, momentum, and wind
   let quality = 0.35;
@@ -798,12 +806,30 @@ function drawFlaskAndGauges() {
   ctx.globalAlpha = 1;
   ctx.restore();
 
-  // Flask glass rim
-  ctx.strokeStyle = "rgba(210, 238, 255, 0.7)";
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.arc(FLASK.x, FLASK.y, FLASK.r, 0, Math.PI * 2);
-  ctx.stroke();
+  // Flask glass rim (with pulsing red overheat warning glow)
+  if (heat >= CRIT_TEMP) {
+    const pulse = 0.55 + 0.45 * Math.sin(performance.now() * 0.015);
+    ctx.save();
+    ctx.shadowColor = "#ff4d6d";
+    ctx.shadowBlur = 18 + pulse * 18;
+    ctx.strokeStyle = `rgba(255, 77, 109, ${0.65 + pulse * 0.35})`;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(FLASK.x, FLASK.y, FLASK.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = `rgba(255, 77, 109, ${0.65 + pulse * 0.35})`;
+    ctx.font = "800 12px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("⚠ OVERHEAT WARNING", FLASK.x, FLASK.y + FLASK.r + 42);
+  } else {
+    ctx.strokeStyle = "rgba(210, 238, 255, 0.7)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(FLASK.x, FLASK.y, FLASK.r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   // Zone label
   ctx.fillStyle = liqColor;
