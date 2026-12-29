@@ -120,6 +120,8 @@ const WIND_NAMES = ["CALM", "CROSSWIND", "SWIRL"];
 let feedbackText = "";
 let feedbackColor = "#38f2ff";
 let feedbackTimer = 0;
+let activationCount = 0; // Phase 13: tracks condensation activations
+let upperLaneDir = 1; // 1 = forward, -1 = reversed
 
 function applyLevelConfig() {
   const cfg = getLevelCfg();
@@ -150,6 +152,8 @@ function resetGame() {
   vials = [];
   feedbackText = "";
   feedbackTimer = 0;
+  activationCount = 0;
+  upperLaneDir = 1;
   beltOffset = 0;
   lossReason = "";
   spawnVial(BELT.startX + 120, 0);
@@ -216,6 +220,13 @@ function triggerCondensation() {
   // Consume a small burst of momentum and increase flask heat during condensation
   momentum = Math.max(0, momentum - 12);
   heat = Math.min(100, heat + 9);
+
+  // Phase 13: reverse adjacent conveyor lane direction on every 3rd activation
+  activationCount++;
+  if (activationCount % 3 === 0) {
+    upperLaneDir *= -1;
+    showFeedback("⟲ CONVEYOR REVERSED! (3rd Activation)", "#d8b4fe", 1.7);
+  }
 
   // Calculate elixir quality from heat zone, momentum, and wind
   let quality = 0.35;
@@ -497,9 +508,10 @@ function update(dt) {
       tx = NOZZLE.x;
       ty = 175 + k * (BELT.y - 42 - 175);
     } else {
-      // Drifts gently over the conveyor belt area
+      // Drifts gently over the conveyor belt area (affected by Phase 13 reversal)
       const k = (v.t - 0.92) / 0.08;
-      tx = NOZZLE.x + k * (windMode === 1 ? 70 : windMode === 2 ? -50 : 25);
+      const windPush = windMode === 1 ? 70 : windMode === 2 ? -50 : 25;
+      tx = NOZZLE.x + k * windPush * upperLaneDir;
       ty = BELT.y - 42 + k * 24;
     }
 
@@ -561,7 +573,8 @@ function update(dt) {
 
   for (let i = vials.length - 1; i >= 0; i--) {
     const v = vials[i];
-    v.x += beltSpeed * dt;
+    const dir = v.lane === 1 ? upperLaneDir : 1;
+    v.x += beltSpeed * dir * dt;
     if (v.x < BELT.startX) v.x = BELT.startX;
 
     // Fill when directly under condenser nozzle and momentum activates condensation
@@ -1003,10 +1016,11 @@ function drawConveyorAndVials() {
       ctx.fillRect(x, BELT_UPPER.y + 4, 6, BELT_UPPER.h - 8);
     }
 
-    ctx.fillStyle = "#d8b4fe";
+    ctx.fillStyle = upperLaneDir === -1 ? "#ff6b81" : "#d8b4fe";
     ctx.font = "700 10px Segoe UI, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("UPPER LANE", BELT_UPPER.startX + 8, BELT_UPPER.y - 6);
+    const uArrow = upperLaneDir === -1 ? "◀◀ REVERSED" : "▶▶ FORWARD";
+    ctx.fillText(`UPPER LANE [${uArrow}]  |  ACTIVATIONS: ${activationCount}`, BELT_UPPER.startX + 8, BELT_UPPER.y - 6);
   }
 
   // Vials
