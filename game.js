@@ -105,6 +105,28 @@ let defectCount = 0;
 let level = 1;
 let score = 0;
 let soundEnabled = true;
+let audioCtx = null;
+
+// Phase 17: Lightweight Web Audio API synthesizer (respects Sound ON/OFF toggle)
+function playTone(freq, duration = 0.12, type = "sine", volume = 0.08) {
+  if (!soundEnabled) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch (_) {
+    // AudioContext blocked or unsupported; fail silently
+  }
+}
 let timeLeft = LEVEL_TIME;
 let ventCooldown = 0;
 let spawnTimer = 0;
@@ -177,6 +199,9 @@ function endGame(result, reason = "") {
   lossReason = reason;
   overlay.classList.remove("hidden");
   if (result === "win") {
+    playTone(523.25, 0.18, "triangle", 0.09);
+    setTimeout(() => playTone(659.25, 0.18, "triangle", 0.09), 110);
+    setTimeout(() => playTone(783.99, 0.3, "triangle", 0.09), 220);
     if (level === 1) {
       overlayTitle.textContent = "Level 1 Complete!";
       overlayDesc.innerHTML =
@@ -277,8 +302,10 @@ function triggerCondensation() {
 
   if (hitVial) {
     score += quality >= 0.65 ? 25 : 0;
+    playTone(quality >= 0.65 ? 640 : 220, 0.14, quality >= 0.65 ? "sine" : "sawtooth", 0.07);
     showFeedback(label, color, 1.2);
   } else {
+    playTone(300, 0.1, "triangle", 0.05);
     showFeedback(`${label} (NO VIAL BELOW)`, "#ffb020", 1.1);
   }
 }
@@ -638,6 +665,7 @@ function circleHitsRect(cx, cy, r, rect) {
       if (v.fill >= 70 && purity >= 0.65) {
         pureCount++;
         score += 100;
+        playTone(880, 0.18, "sine", 0.08);
         if (pureCount >= QUOTA) {
           updateHUD();
           endGame("win");
@@ -1100,12 +1128,16 @@ function drawConveyorAndVials() {
     ctx.strokeRect(vx, vy, 32, 44);
   }
 
-  // Collection Bay
-  ctx.fillStyle = "rgba(20, 32, 54, 0.9)";
+  // Collection Bay (with subtle cyan glow)
+  ctx.save();
+  ctx.shadowColor = "#38f2ff";
+  ctx.shadowBlur = 16;
+  ctx.fillStyle = "rgba(20, 32, 54, 0.92)";
   ctx.fillRect(BAY.x, BAY.y, BAY.w, BAY.h);
-  ctx.strokeStyle = "#4ef2ff";
+  ctx.strokeStyle = "#38f2ff";
   ctx.lineWidth = 2.5;
   ctx.strokeRect(BAY.x, BAY.y, BAY.w, BAY.h);
+  ctx.restore();
 
   ctx.fillStyle = "#4ef2ff";
   ctx.font = "700 11px Segoe UI, sans-serif";
