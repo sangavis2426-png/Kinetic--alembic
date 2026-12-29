@@ -29,14 +29,40 @@ const btnCondense = document.getElementById("btn-condense");
 const btnRestart = document.getElementById("btn-restart");
 const btnSound = document.getElementById("btn-sound");
 
-// Level 1 Tutorial constants (Phase 11)
-const QUOTA = 3;
-const MAX_DEFECTS = 3;
-const LEVEL_TIME = 90; // seconds
+// Level configurations (Phase 11 & Phase 12)
+const LEVELS = {
+  1: {
+    name: "Level 1 — Tutorial Lab",
+    quota: 3,
+    maxDefects: 3,
+    time: 90,
+    maxSafeHeat: 90,
+    critTemp: 85,
+    lanes: 1,
+  },
+  2: {
+    name: "Level 2 — Dual Conveyor Bay",
+    quota: 6,
+    maxDefects: 3,
+    time: 75,
+    maxSafeHeat: 82,
+    critTemp: 76,
+    lanes: 2,
+  },
+};
+
+function getLevelCfg() {
+  return LEVELS[level] || LEVELS[1];
+}
+
+// Level constants (defaults for Level 1)
+let QUOTA = LEVELS[1].quota;
+let MAX_DEFECTS = LEVELS[1].maxDefects;
+let LEVEL_TIME = LEVELS[1].time;
 const OPT_MIN = 55;
 const OPT_MAX = 75;
-const CRIT_TEMP = 85;
-const MAX_SAFE_HEAT = 90;
+let CRIT_TEMP = LEVELS[1].critTemp;
+let MAX_SAFE_HEAT = LEVELS[1].maxSafeHeat;
 const CRIT_PRESSURE = 85;
 const MAX_MOMENTUM = 100;
 const CONDENSATION_MIN_MOMENTUM = 30;
@@ -46,6 +72,7 @@ const CRANK = { x: 155, y: 310, r: 92 };
 const FLASK = { x: 430, y: 315, r: 78 };
 const NOZZLE = { x: 760, y: 300 };
 const BELT = { y: 455, startX: 280, endX: 965, h: 24 };
+const BELT_UPPER = { y: 370, startX: 280, endX: 965, h: 20 };
 const BAY = { x: 965, y: 390, w: 95, h: 90 };
 
 // Background stars
@@ -94,7 +121,17 @@ let feedbackText = "";
 let feedbackColor = "#38f2ff";
 let feedbackTimer = 0;
 
+function applyLevelConfig() {
+  const cfg = getLevelCfg();
+  QUOTA = cfg.quota;
+  MAX_DEFECTS = cfg.maxDefects;
+  LEVEL_TIME = cfg.time;
+  CRIT_TEMP = cfg.critTemp;
+  MAX_SAFE_HEAT = cfg.maxSafeHeat;
+}
+
 function resetGame() {
+  applyLevelConfig();
   rpm = 0;
   momentum = 0;
   crankAngle = 0;
@@ -103,7 +140,7 @@ function resetGame() {
   integrity = 100;
   pureCount = 0;
   defectCount = 0;
-  score = 0;
+  if (level === 1) score = 0;
   timeLeft = LEVEL_TIME;
   ventCooldown = 0;
   spawnTimer = 1.0;
@@ -115,7 +152,10 @@ function resetGame() {
   feedbackTimer = 0;
   beltOffset = 0;
   lossReason = "";
-  spawnVial(BELT.startX + 120);
+  spawnVial(BELT.startX + 120, 0);
+  if (getLevelCfg().lanes === 2) {
+    spawnVial(BELT_UPPER.startX + 240, 1);
+  }
   updateHUD();
 }
 
@@ -130,15 +170,26 @@ function endGame(result, reason = "") {
   lossReason = reason;
   overlay.classList.remove("hidden");
   if (result === "win") {
-    overlayTitle.textContent = "Quota Complete!";
-    overlayDesc.innerHTML =
-      `You distilled <strong class="cyan">${pureCount} Pure Elixirs</strong> with ` +
-      `<strong>${defectCount}</strong> defect(s) and <strong>${Math.ceil(timeLeft)}s</strong> remaining.`;
-    btnStart.textContent = "Play Again";
+    if (level === 1) {
+      overlayTitle.textContent = "Level 1 Complete!";
+      overlayDesc.innerHTML =
+        `You distilled <strong class="cyan">${pureCount} Pure Elixirs</strong> with ` +
+        `<strong>${defectCount}</strong> defect(s).<br/>Ready for <strong>Level 2</strong>: two conveyor lanes, tighter timer, and lower heat limit!`;
+      btnStart.textContent = "Start Level 2";
+      btnStart.dataset.nextLevel = "2";
+    } else {
+      overlayTitle.textContent = "Level 2 Complete!";
+      overlayDesc.innerHTML =
+        `Master Alchemist! You collected <strong class="cyan">${pureCount} Pure Elixirs</strong> ` +
+        `across both conveyor lanes! Score: <strong>${score}</strong>.`;
+      btnStart.textContent = "Play Again";
+      btnStart.dataset.nextLevel = "1";
+    }
   } else {
     overlayTitle.textContent = "Distillation Failed";
     overlayDesc.innerHTML = `<span class="red">${reason}</span><br/>Adjust your crank momentum and vent pressure spikes early.`;
-    btnStart.textContent = "Retry Level";
+    btnStart.textContent = `Retry Level ${level}`;
+    btnStart.dataset.nextLevel = String(level);
   }
 }
 
@@ -236,9 +287,10 @@ function triggerVent() {
   }
 }
 
-function spawnVial(x = BELT.startX + 10) {
+function spawnVial(x = BELT.startX + 10, lane = 0) {
   vials.push({
     x,
+    lane, // 0 = lower main lane, 1 = upper lane (Level 2)
     fill: 0, // 0..100
     pureScore: 0,
     impureScore: 0,
@@ -318,7 +370,13 @@ canvas.addEventListener("pointerup", () => {
   draggingCrank = false;
 });
 
-btnStart.addEventListener("click", startGame);
+btnStart.addEventListener("click", () => {
+  if (btnStart.dataset.nextLevel) {
+    level = Number(btnStart.dataset.nextLevel) || 1;
+    delete btnStart.dataset.nextLevel;
+  }
+  startGame();
+});
 btnVent.addEventListener("click", triggerVent);
 btnCondense.addEventListener("click", triggerCondensation);
 btnRestart.addEventListener("click", startGame);
@@ -492,9 +550,11 @@ function update(dt) {
 
   spawnTimer -= dt;
   const lastVial = vials[vials.length - 1];
-  if (spawnTimer <= 0 && (!lastVial || lastVial.x > BELT.startX + 150)) {
-    spawnVial(BELT.startX + 10);
-    spawnTimer = 1.6;
+  const minGap = getLevelCfg().lanes === 2 ? 120 : 150;
+  if (spawnTimer <= 0 && (!lastVial || lastVial.x > BELT.startX + minGap)) {
+    const lane = getLevelCfg().lanes === 2 && Math.random() < 0.5 ? 1 : 0;
+    spawnVial(BELT.startX + 10, lane);
+    spawnTimer = getLevelCfg().lanes === 2 ? 1.25 : 1.6;
   }
 
   const isOptimal = heat >= OPT_MIN && heat <= OPT_MAX;
@@ -926,10 +986,34 @@ function drawConveyorAndVials() {
     ctx.fillText(`TUTORIAL: ${tip}`, 36, 52);
   }
 
+  // Optional Upper Conveyor Lane (Phase 12: Level 2)
+  if (getLevelCfg().lanes === 2) {
+    ctx.fillStyle = "#182038";
+    ctx.fillRect(BELT_UPPER.startX, BELT_UPPER.y, BELT_UPPER.endX - BELT_UPPER.startX, BELT_UPPER.h);
+    ctx.strokeStyle = beltReverse ? "#ff4d6d" : beltStopped ? "#ffb020" : "#a855f7";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(BELT_UPPER.startX, BELT_UPPER.y, BELT_UPPER.endX - BELT_UPPER.startX, BELT_UPPER.h);
+
+    ctx.fillStyle = beltReverse
+      ? "rgba(255, 77, 109, 0.55)"
+      : beltStopped
+      ? "rgba(255, 176, 32, 0.45)"
+      : "rgba(168, 85, 247, 0.5)";
+    for (let x = BELT_UPPER.startX + ((beltOffset % 36) + 36) % 36; x < BELT_UPPER.endX - 6; x += 36) {
+      ctx.fillRect(x, BELT_UPPER.y + 4, 6, BELT_UPPER.h - 8);
+    }
+
+    ctx.fillStyle = "#d8b4fe";
+    ctx.font = "700 10px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("UPPER LANE", BELT_UPPER.startX + 8, BELT_UPPER.y - 6);
+  }
+
   // Vials
   for (const v of vials) {
+    const laneY = v.lane === 1 ? BELT_UPPER.y : BELT.y;
     const vx = v.x - 16;
-    const vy = BELT.y - 46;
+    const vy = laneY - 46;
     ctx.fillStyle = "rgba(200, 230, 255, 0.14)";
     ctx.fillRect(vx, vy, 32, 44);
 
@@ -941,7 +1025,7 @@ function drawConveyorAndVials() {
       ctx.fillRect(vx + 2, vy + 42 - fh, 28, fh);
     }
 
-    ctx.strokeStyle = "rgba(220, 240, 255, 0.75)";
+    ctx.strokeStyle = v.lane === 1 ? "rgba(216, 180, 254, 0.85)" : "rgba(220, 240, 255, 0.75)";
     ctx.lineWidth = 2;
     ctx.strokeRect(vx, vy, 32, 44);
   }
