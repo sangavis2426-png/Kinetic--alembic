@@ -5,15 +5,21 @@ const W = canvas.width;
 const H = canvas.height;
 
 // UI refs
+const uiLevel = document.getElementById("ui-level");
+const uiScore = document.getElementById("ui-score");
+const uiHeat = document.getElementById("ui-heat");
+const uiMomentum = document.getElementById("ui-momentum");
 const uiQuota = document.getElementById("ui-quota");
 const uiDefects = document.getElementById("ui-defects");
 const uiIntegrity = document.getElementById("ui-integrity");
 const uiTime = document.getElementById("ui-time");
-const overlay = document.getElementById("overlay");
+const overlay = document.getElementById("start-screen");
 const overlayTitle = document.getElementById("overlay-title");
 const overlayDesc = document.getElementById("overlay-desc");
 const btnStart = document.getElementById("btn-start");
 const btnVent = document.getElementById("btn-vent");
+const btnRestart = document.getElementById("btn-restart");
+const btnSound = document.getElementById("btn-sound");
 
 // Level 1 constants (from Phase 1 spec)
 const QUOTA = 5;
@@ -55,6 +61,9 @@ let pressure = 20; // 0..100
 let integrity = 100; // 0..100
 let pureCount = 0;
 let defectCount = 0;
+let level = 1;
+let score = 0;
+let soundEnabled = true;
 let timeLeft = LEVEL_TIME;
 let ventCooldown = 0;
 let spawnTimer = 0;
@@ -73,6 +82,7 @@ function resetGame() {
   integrity = 100;
   pureCount = 0;
   defectCount = 0;
+  score = 0;
   timeLeft = LEVEL_TIME;
   ventCooldown = 0;
   spawnTimer = 1.0;
@@ -145,6 +155,11 @@ function formatTime(s) {
 }
 
 function updateHUD() {
+  uiLevel.textContent = String(level);
+  uiScore.textContent = String(score);
+  uiHeat.textContent = `${Math.round(heat)}%`;
+  uiHeat.className = "value " + (heat > CRIT_TEMP ? "red" : heat >= OPT_MIN && heat <= OPT_MAX ? "cyan" : "amber");
+  uiMomentum.textContent = `${Math.round(rpm)} RPM`;
   uiQuota.textContent = `${pureCount} / ${QUOTA}`;
   uiDefects.textContent = `${defectCount} / ${MAX_DEFECTS}`;
   uiIntegrity.textContent = `${Math.max(0, Math.round(integrity))}%`;
@@ -201,6 +216,11 @@ canvas.addEventListener("pointerup", () => {
 
 btnStart.addEventListener("click", startGame);
 btnVent.addEventListener("click", triggerVent);
+btnRestart.addEventListener("click", startGame);
+btnSound.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  btnSound.textContent = `Sound: ${soundEnabled ? "ON" : "OFF"}`;
+});
 
 function update(dt) {
   if (state !== "playing") return;
@@ -306,6 +326,7 @@ function update(dt) {
       const purity = total > 0 ? v.pureScore / total : 0;
       if (v.fill >= 70 && purity >= 0.65) {
         pureCount++;
+        score += 100;
         if (pureCount >= QUOTA) {
           updateHUD();
           endGame("win");

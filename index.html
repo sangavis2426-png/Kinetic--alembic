@@ -3,66 +3,97 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kinetic Alembic — Prototype</title>
+  <title>Kinetic Alembic</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="hud-top">
-    <div class="hud-title">
-      <span class="badge">ORBITAL LAB 01</span>
-      <h1>Kinetic Alembic</h1>
+  <!-- Header / Game Title & Control Buttons -->
+  <header id="game-header" class="hud-top">
+    <div id="title-area" class="hud-title">
+      <span id="lab-badge" class="badge">ORBITAL LAB</span>
+      <h1 id="game-title">Kinetic Alembic</h1>
     </div>
-    <div class="hud-stats">
-      <div class="stat">
-        <span class="label">PURE ELIXIRS</span>
-        <span class="value cyan" id="ui-quota">0 / 5</span>
-      </div>
-      <div class="stat">
-        <span class="label">DEFECTS</span>
-        <span class="value amber" id="ui-defects">0 / 3</span>
-      </div>
-      <div class="stat">
-        <span class="label">INTEGRITY</span>
-        <span class="value green" id="ui-integrity">100%</span>
-      </div>
-      <div class="stat">
-        <span class="label">TIME</span>
-        <span class="value" id="ui-time">01:30</span>
-      </div>
+
+    <div id="utility-controls" class="utility-controls">
+      <button id="btn-sound" class="icon-btn" type="button" aria-label="Toggle Sound">
+        Sound: ON
+      </button>
+      <button id="btn-restart" class="icon-btn" type="button" aria-label="Restart Level">
+        Restart
+      </button>
     </div>
-  </div>
+  </header>
 
-  <div class="canvas-wrap">
-    <canvas id="gameCanvas" width="1100" height="580"></canvas>
+  <!-- HUD Area -->
+  <section id="hud-area" class="hud-bar" aria-label="Game HUD">
+    <div id="hud-level" class="stat">
+      <span class="label">LEVEL</span>
+      <span id="ui-level" class="value">1</span>
+    </div>
+    <div id="hud-score" class="stat">
+      <span class="label">SCORE</span>
+      <span id="ui-score" class="value">0</span>
+    </div>
+    <div id="hud-timer" class="stat">
+      <span class="label">TIMER</span>
+      <span id="ui-time" class="value">01:30</span>
+    </div>
+    <div id="hud-heat" class="stat">
+      <span class="label">HEAT</span>
+      <span id="ui-heat" class="value amber">30%</span>
+    </div>
+    <div id="hud-momentum" class="stat">
+      <span class="label">MOMENTUM</span>
+      <span id="ui-momentum" class="value">0 RPM</span>
+    </div>
+    <div id="hud-elixirs" class="stat">
+      <span class="label">ELIXIRS</span>
+      <span id="ui-quota" class="value cyan">0 / 5</span>
+    </div>
+    <div id="hud-defects" class="stat">
+      <span class="label">DEFECTS</span>
+      <span id="ui-defects" class="value amber">0 / 3</span>
+    </div>
+    <div id="hud-integrity" class="stat">
+      <span class="label">INTEGRITY</span>
+      <span id="ui-integrity" class="value green">100%</span>
+    </div>
+  </section>
 
-    <div class="overlay" id="overlay">
-      <div class="panel">
+  <!-- Main Canvas & Start Screen Overlay -->
+  <main id="game-container" class="canvas-wrap">
+    <canvas id="gameCanvas" width="1100" height="580" aria-label="Kinetic Alembic Game Canvas"></canvas>
+
+    <!-- Start / End Screen Overlay -->
+    <div id="start-screen" class="overlay">
+      <div id="overlay-panel" class="panel">
         <h2 id="overlay-title">Kinetic Alembic</h2>
         <p id="overlay-desc">
           Spin the <strong>Momentum Crank</strong> to heat the flask into the
           <span class="cyan">Optimal Pure Zone (55%–75%)</span>, vent excess pressure,
-          and fill <strong>5 Pure Elixirs</strong> on the conveyor before time runs out.
+          and collect <strong>5 Pure Elixirs</strong> on the conveyor before time runs out.
         </p>
-        <div class="controls-grid">
+        <div id="controls-guide" class="controls-grid">
           <div><kbd>D</kbd> / <kbd>→</kbd> or Drag CW <span>Spin Crank</span></div>
           <div><kbd>A</kbd> / <kbd>←</kbd> or Drag CCW <span>Brake / Reverse</span></div>
           <div><kbd>Space</kbd> / <kbd>W</kbd> <span>Vent Pressure (-20%)</span></div>
         </div>
-        <button id="btn-start">Start Distillation</button>
+        <button id="btn-start" type="button">Start Game</button>
       </div>
     </div>
-  </div>
+  </main>
 
-  <div class="hud-bottom">
-    <div class="controls-hint">
+  <!-- Footer Controls -->
+  <footer id="game-footer" class="hud-bottom">
+    <div id="controls-hint" class="controls-hint">
       <span><kbd>D</kbd>/<kbd>→</kbd> Spin</span>
       <span><kbd>A</kbd>/<kbd>←</kbd> Brake</span>
       <span><kbd>Space</kbd>/<kbd>W</kbd> Vent</span>
       <span class="sep">|</span>
       <span>Drag crank directly with mouse</span>
     </div>
-    <button class="vent-btn" id="btn-vent">VENT VALVE</button>
-  </div>
+    <button id="btn-vent" class="vent-btn" type="button">VENT VALVE</button>
+  </footer>
 
   <script src="game.js"></script>
 </body>
