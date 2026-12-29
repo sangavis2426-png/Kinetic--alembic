@@ -29,8 +29,8 @@ const btnCondense = document.getElementById("btn-condense");
 const btnRestart = document.getElementById("btn-restart");
 const btnSound = document.getElementById("btn-sound");
 
-// Level 1 constants (from Phase 1 spec)
-const QUOTA = 5;
+// Level 1 Tutorial constants (Phase 11)
+const QUOTA = 3;
 const MAX_DEFECTS = 3;
 const LEVEL_TIME = 90; // seconds
 const OPT_MIN = 55;
@@ -341,12 +341,6 @@ function update(dt) {
   ventCooldown = Math.max(0, ventCooldown - dt);
   feedbackTimer = Math.max(0, feedbackTimer - dt);
 
-  for (let i = drops.length - 1; i >= 0; i--) {
-    const d = drops[i];
-    d.y += d.vy * dt;
-    if (d.y >= BELT.y - 4) drops.splice(i, 1);
-  }
-
   // Crank momentum & inertia (keyboard A/D or ArrowLeft/ArrowRight)
   if (keys["KeyD"] || keys["ArrowRight"]) {
     rpm = Math.min(120, rpm + 82 * dt);
@@ -481,6 +475,20 @@ function update(dt) {
   // Conveyor belt driven by flywheel RPM
   const beltSpeed = rpm * 1.35; // px/s
   beltOffset = (beltOffset + beltSpeed * dt) % 36;
+
+  // Phase 10: drops fall and ride along the conveyor belt once landed
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const d = drops[i];
+    if (d.y < BELT.y - 4) {
+      d.y += d.vy * dt;
+    } else {
+      d.x += beltSpeed * dt;
+      d.life = (d.life ?? 1.4) - dt;
+      if (d.life <= 0 || d.x >= BAY.x + 10 || d.x < BELT.startX) {
+        drops.splice(i, 1);
+      }
+    }
+  }
 
   spawnTimer -= dt;
   const lastVial = vials[vials.length - 1];
@@ -871,17 +879,51 @@ function drawGauge(x, y, w, h, value, label, showOptimalBand) {
 }
 
 function drawConveyorAndVials() {
-  // Belt rail
-  ctx.fillStyle = "#22293d";
+  // Belt rail with flow-state border feedback (Phase 10)
+  const beltStopped = Math.abs(rpm) < 2;
+  const beltReverse = rpm <= -2;
+  ctx.fillStyle = "#182038";
   ctx.fillRect(BELT.startX, BELT.y, BELT.endX - BELT.startX, BELT.h);
-  ctx.strokeStyle = "#d4a44d";
+  ctx.strokeStyle = beltReverse ? "#ff4d6d" : beltStopped ? "#ffb020" : "#38f2ff";
   ctx.lineWidth = 2;
   ctx.strokeRect(BELT.startX, BELT.y, BELT.endX - BELT.startX, BELT.h);
 
   // Moving cleats
-  ctx.fillStyle = "rgba(212, 164, 77, 0.45)";
+  ctx.fillStyle = beltReverse
+    ? "rgba(255, 77, 109, 0.55)"
+    : beltStopped
+    ? "rgba(255, 176, 32, 0.45)"
+    : "rgba(56, 242, 255, 0.45)";
   for (let x = BELT.startX + ((beltOffset % 36) + 36) % 36; x < BELT.endX - 6; x += 36) {
     ctx.fillRect(x, BELT.y + 4, 6, BELT.h - 8);
+  }
+
+  // Directional flow indicator badge below the belt
+  ctx.fillStyle = beltReverse ? "#ff4d6d" : beltStopped ? "#ffb020" : "#38f2ff";
+  ctx.font = "700 11px Segoe UI, sans-serif";
+  ctx.textAlign = "left";
+  const flowLabel = beltReverse ? "◀◀ REVERSE" : beltStopped ? "❚❚ PAUSED" : "▶▶ FLOW FORWARD";
+  ctx.fillText(`CONVEYOR: ${flowLabel}`, BELT.startX, BELT.y + BELT.h + 18);
+
+  // Phase 11: Contextual Tutorial Hint Strip (Level 1)
+  if (state === "playing" && level === 1) {
+    let tip = "Hold D / → to spin the crank and build Momentum (≥ 30%).";
+    if (heat >= CRIT_TEMP) {
+      tip = "Heat is high! Press W to Vent pressure and let the flask cool.";
+    } else if (momentum >= CONDENSATION_MIN_MOMENTUM && heat < OPT_MIN) {
+      tip = "Keep spinning D / → until HEAT enters the cyan Pure Zone (55%–75%).";
+    } else if (momentum >= CONDENSATION_MIN_MOMENTUM && heat >= OPT_MIN && heat <= OPT_MAX) {
+      tip = "In the Pure Zone! Press SPACE when a vial passes under the nozzle.";
+    }
+    ctx.fillStyle = "rgba(11, 15, 38, 0.78)";
+    ctx.fillRect(24, 34, 560, 28);
+    ctx.strokeStyle = "rgba(56, 242, 255, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(24, 34, 560, 28);
+    ctx.fillStyle = "#eef6ff";
+    ctx.font = "600 12px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`TUTORIAL: ${tip}`, 36, 52);
   }
 
   // Vials
